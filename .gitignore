@@ -10,3 +10,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 지후배틀로 옮길 크레딧 사진 — 갱우카 배포본이 아니다
+credits_pfp/
