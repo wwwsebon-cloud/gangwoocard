@@ -9465,6 +9465,12 @@ body.legacy-ui.legacy-ui .nm-stage-art{ display:none !important; }
 .bi-msg b{ color:#0B0B0C; }
 .bi-msg .bad{ color:#C8384A; font-weight:700; }
 .bi-msg .ok{ color:#1E8E5A; font-weight:700; }
+.bi-end{
+  padding:12px 15px; border-radius:13px; cursor:pointer;
+  background:#FFF6E5; border:1.5px solid #F2C46D; color:#5A3B00;
+}
+.bi-end b{ display:block; font-size:13.5px; font-weight:800; }
+.bi-end small{ display:block; margin-top:4px; font-size:11.5px; line-height:1.6; color:#7A5A1E; }
 .bi-foot{ margin-top:14px; text-align:center; font-size:10px; letter-spacing:.05em; color:#B5B5BC; }
 
 /* 폭발 — 화면 전체를 덮는 한 번짜리 연출.
@@ -9606,6 +9612,12 @@ body.legacy-ui.legacy-ui .nm-res b{ font-family:var(--font-mono); }
         <div class="bi-login-d">한 번만 고르면 다음부터는 바로 시작됩니다.</div>
       </div>
 
+      <!-- [Ver 17.0] 서비스 종료 -->
+      <div class="bi-end" onclick="showServiceEndNotice()">
+        <b>📢 갱우카 온라인 서비스가 종료되었습니다</b>
+        <small>혼자 하는 게임은 이 기기에 저장된 진행도로 계속할 수 있습니다. <u>자세히</u></small>
+      </div>
+
       <button class="bi-opt" id="biGuest" onclick="biPickGuest()">
         <span class="bi-opt-ic">🎮</span>
         <span class="bi-opt-tx">
@@ -9615,7 +9627,7 @@ body.legacy-ui.legacy-ui .nm-res b{ font-family:var(--font-mono); }
         <span class="bi-opt-go">시작 ›</span>
       </button>
 
-      <button class="bi-opt" id="biRestoreBtn" onclick="biShowRestore()">
+      <button class="bi-opt" id="biRestoreBtn" onclick="biShowRestore()" style="display:none;"><!-- [Ver 17.0] 서버가 닫혀 불러올 곳이 없다 -->
         <span class="bi-opt-ic">☁️</span>
         <span class="bi-opt-tx">
           <b>유저 코드로 불러오기</b>
@@ -9681,7 +9693,7 @@ body.legacy-ui.legacy-ui .nm-res b{ font-family:var(--font-mono); }
 
 <div id="app">
   <header>
-    <div class="logo"><span class="logo-text">갱갱갱 우빈랩터 카드게임 JavaScript Edition</span><span class="version-badge" onclick="onVersionBadgeClick()" style="cursor:default;">Ver 16.10</span></div>
+    <div class="logo"><span class="logo-text">갱갱갱 우빈랩터 카드게임 JavaScript Edition</span><span class="version-badge" onclick="onVersionBadgeClick()" style="cursor:default;">Ver 17.0</span></div>
     <div class="hstat" id="headerStat"></div>
   </header>
 
@@ -9914,6 +9926,10 @@ body.legacy-ui.legacy-ui .nm-res b{ font-family:var(--font-mono); }
         <!-- [Ver 13.15] 리더보드 · 신규 카드 · 밸런스 패치는 서랍 밖(메뉴 D열)으로 나갔다.
              자주 여는 것들이라 두 번 눌러 들어갈 이유가 없었다. -->
         <div class="nm-drawer-sep"></div>
+        <!-- [Ver 17.0] 서비스 종료 안내 -->
+        <button class="nm-drawer-item" onclick="closeMenuDrawer(); showServiceEndNotice();">
+          <span class="ic">📢</span><span class="tx"><b>서비스 종료 안내</b><small>2026년 12월 13일 종료</small></span>
+        </button>
         <!-- [Ver 16.6] 추석 이벤트 — 기간이 아니면 renderChuBtn() 이 감춘다 -->
         <button class="nm-drawer-item" id="nmChuDrawer" style="display:none;" onclick="closeMenuDrawer(); openChuseok();">
           <span class="ic">🌕</span><span class="tx"><b>추석 이벤트</b><small id="chuDrawerSub">한가위 한정</small></span>
@@ -15937,6 +15953,7 @@ function supGameVer(){
 
 /* ---- 창 ---- */
 function openSupportWin(){
+  if(serviceEnded()){ showServiceEndNotice(); return; }   // [Ver 17.0] 서비스 종료 — 문의는 디스코드로
   __sup.view = null; __sup.draft = '';
   openGWin({ key:'sup', title:'📮 개발자한테 항의하기', tabs: supTabs, render: supWinHtml });
   supLoadMine();
@@ -17307,6 +17324,7 @@ function paySaveLocal(o){
 
 /* ---- 창 ---- */
 function openPayWin(){
+  if(serviceEnded()){ showServiceEndNotice(); return; }   // [Ver 17.0] 서비스 종료
   openGWin({ key:'pay', title:'💳 현질하기<span class="pay-beta">BETA</span>',
              tabs: payTabs, render: payWinHtml });
   try{ payPendingRefresh(); }catch(e){}
@@ -26389,8 +26407,12 @@ const FB = { app:null, db:null, auth:null, uid:null, ready:false, loading:null, 
 
 /* 설정이 아직 안 채워졌거나 file://로 열렸으면 온라인 기능을 끈다. */
 function fbConfigured(){ return !/^PASTE_/.test(FIREBASE_CONFIG.apiKey || 'PASTE_'); }
-function fbAvailable(){ return fbConfigured() && (location.protocol === 'http:' || location.protocol === 'https:'); }
+/* [Ver 17.0] 서비스 종료 — 온라인은 전부 여기 한 곳에서 끊긴다.
+   fbAvailable() 이 false 면 리더보드·백업·친구·우편·공지·현질·문의·온라인 대전이
+   file:// 로 열었을 때와 똑같이 조용히 꺼진다(그 경로는 원래 잘 닦여 있다). */
+function fbAvailable(){ return !serviceEnded() && fbConfigured() && (location.protocol === 'http:' || location.protocol === 'https:'); }
 function fbBlockReason(){
+  if(serviceEnded()) return '갱우카 온라인 서비스는 <b>' + SERVICE_END_LABEL + '</b>부로 종료되었습니다.<br>혼자 하는 게임(일반 모드·아케이드)과 LAN 서버는 계속 쓸 수 있습니다.';
   if(!fbConfigured()) return '아직 Firebase 설정(firebaseConfig)이 입력되지 않았습니다.';
   if(location.protocol === 'file:') return '파일을 직접 열면 온라인 기능을 쓸 수 없습니다.<br>Firebase Hosting 등으로 <b>http(s) 주소</b>에서 열어주세요.';
   return null;
@@ -33990,9 +34012,60 @@ function exitPlaygroundBar(){
   if(bar) bar.style.display = 'none';
 }
 
+/* ##########################################################################
+   [Ver 17.0] 서비스 종료
+   --------------------------------------------------------------------------
+   ▶ serviceEnded() 하나가 스위치다. true 면
+       · fbAvailable() 이 false → 온라인(리더보드·백업·친구·우편·공지·제재 조회) 전부 꺼짐
+       · 온라인 대전 · 현질하기 · 개발자한테 항의하기 → 아래 안내창으로 대신한다
+       · 로그인 화면의 '유저 코드로 불러오기'는 감춘다 (불러올 서버가 없다)
+   ▶ 혼자 하는 게임 · 아케이드 · LAN 서버(직접 띄우는 node 서버)는 그대로 돈다.
+   ⚠ 함수 선언으로 둔다 — 호이스팅되므로 위쪽 어디서 불러도 TDZ 에 걸리지 않는다.
+   ########################################################################## */
+function serviceEnded(){ return true; }
+var SERVICE_END_LABEL = '2026년 12월 13일';
+var SERVICE_END_SEEN_KEY = 'gang_service_end_seen_v1';
+function serviceEndSeen(){ try{ return localStorage.getItem(SERVICE_END_SEEN_KEY) === '1'; }catch(e){ return true; } }
+function showServiceEndNotice(after){
+  try{ localStorage.setItem(SERVICE_END_SEEN_KEY, '1'); }catch(e){}
+  showModal('📢 갱우카 서비스 종료 안내', `<div style="line-height:1.85;font-size:13.5px;text-align:left;">
+      안녕하세요, SEBONSTUDIO 입니다.<br><br>
+      <b>갱갱갱 우빈랩터 카드게임</b>은 <b>${SERVICE_END_LABEL}</b>부로 온라인 서비스를 종료합니다.<br><br>
+      오랜 고민 끝에 내린 결정입니다. 솔직하게 말씀드리면 — <b>지후배틀에 밀렸습니다.</b>
+      카드 한 장, 지후펫 하나까지 붙들고 버텨봤지만 이번만큼은 도뜨사를 피하지 못했네요.<br><br>
+      <b style="color:#C8384A;">🔌 종료되는 것</b><br>
+      · 온라인 대전 · 리더보드 · 친구<br>
+      · 계정 백업 / 유저 코드로 불러오기<br>
+      · 우편함 서버 보상 · 서버 공지 · 원격 코드<br>
+      · 현질하기 · 개발자한테 항의하기<br><br>
+      <b style="color:#1E8E5A;">🎮 계속 되는 것</b><br>
+      · 일반 모드(일반전 · 클래식 · 팀전 · 튜토리얼) · 아케이드<br>
+      · LAN 서버 (직접 띄우는 서버로 친구와 하기)<br>
+      · 이 기기에 저장된 진행도 · 카드 · 지후펫 · 재화 — <b>지금 그대로</b><br><br>
+      <span style="font-size:12px;color:var(--fg-dim);">⚠ 이제 진행도는 <b>이 기기의 브라우저에만</b> 남습니다.
+      브라우저 데이터를 지우거나 기기를 바꾸면 되살릴 수 없습니다.</span><br><br>
+      처음 판을 열던 날부터 Ver 16.10 까지, 같이 맞고 같이 터져주신 모든 분께 진심으로 감사드립니다.<br>
+      랩터는 여기서 잠들지만, 여러분의 덱은 이 기기 안에서 계속 살아 있습니다.<br><br>
+      — 갱우카 개발자 올림 🦖
+    </div>`, [
+      { label:'디스코드', action:()=>{ try{ window.open('https://discord.gg/WyRyNk4G2Y', '_blank', 'noopener'); }catch(e){} if(after) after(); } },
+      { label:'확인', solid:true, action:()=>{ if(after) after(); } }
+    ]);
+}
+
 /* ---------- 업데이트 로그 ---------- */
 /* 최신 항목이 배열 맨 앞에 오도록 추가해나간다. */
 const CHANGELOG = [
+  {
+    version: 'Ver 17.0', date: '2026-12-13',
+    items: [
+      '\u{1F4E2} <b>[공지] 갱우카 온라인 서비스를 종료합니다.</b> 오랜 고민 끝에 내린 결정입니다. 그동안 함께해주셔서 진심으로 감사합니다.',
+      '\u{1F50C} <b>[종료] 온라인 기능.</b> 온라인 대전 · 리더보드 · 친구 · 계정 백업 · 유저 코드로 불러오기 · 우편함 서버 보상 · 서버 공지 · 현질하기 · 개발자한테 항의하기가 닫힙니다.',
+      '\u{1F3AE} <b>[유지] 혼자 하는 게임.</b> 일반 모드(일반전 · 클래식 · 팀전 · 튜토리얼) · 아케이드 · LAN 서버는 그대로 쓸 수 있습니다. 이 기기에 저장된 진행도도 그대로입니다.',
+      '\u{26A0}\uFE0F <b>[주의] 진행도는 이 기기에만 남습니다.</b> 브라우저 데이터를 지우면 되살릴 수 없습니다.',
+      '\u{1F4AC} 문의와 작별 인사는 ≡ 서랍의 <b>디스코드</b>로 부탁드립니다.',
+    ]
+  },
   {
     version: 'Ver 16.10', date: '2026-09-20',
     items: [
@@ -79772,6 +79845,7 @@ function openOnlineLobby(mode){ openLanLobby(mode, 'rtdb'); }
    그런데 로비 첫 화면에는 이미 둘 다 있어서, 이 팝업은 안내 문구 한 줄만 바꿀 뿐이었다.
    ⚠ 함수 이름은 그대로 둔다 — 메뉴 버튼 등 부르는 자리가 여럿이다. */
 function openOnlinePicker(){
+  if(serviceEnded()){ showServiceEndNotice(); return; }   // [Ver 17.0] 서비스 종료
   if(isBanned()){ showBanScreen(); return; } // [Ver 9.14] 제재 계정은 온라인도 못 쓴다
   openOnlineLobby(null);
 }
@@ -82335,8 +82409,14 @@ function biFinish(){
   ov.classList.add('fading');
   setTimeout(()=>{ try{ ov.classList.remove('on','fading'); ov.style.display='none'; }catch(e){} }, 560);
   try{ document.body.style.overflow = ''; }catch(e){}
-  /* [Ver 16.6] 인트로가 걷히면 닉네임부터 받는다 */
-  setTimeout(()=>{ try{ nickGateCheck(); }catch(e){} }, 620);
+  /* [Ver 16.6] 인트로가 걷히면 닉네임부터 받는다
+     [Ver 17.0] 서비스 종료 안내를 아직 못 본 기기라면 그것부터 — 닫으면 닉네임으로 넘어간다 */
+  setTimeout(()=>{
+    try{
+      if(serviceEnded() && !serviceEndSeen()){ showServiceEndNotice(()=>{ try{ nickGateCheck(); }catch(e){} }); return; }
+    }catch(e){}
+    try{ nickGateCheck(); }catch(e){}
+  }, 620);
 }
 
 /* 건너뛰기 — 산 사람만 쓸 수 있다.
